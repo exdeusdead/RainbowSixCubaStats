@@ -14,7 +14,11 @@ function setResult(value) {
 }
 
 function normalizeApiUrl(value) {
-  return String(value || "http://87.99.138.202:3007").trim().replace(/\/+$/, "");
+  const normalized = String(value || "https://r6cuba-api.coregamingcorporation.com").trim().replace(/\/+$/, "");
+  if (normalized === "http://87.99.138.202:3007" || normalized === "https://api.rainbowsixcuba.com") {
+    return "https://r6cuba-api.coregamingcorporation.com";
+  }
+  return normalized;
 }
 
 function getProfileBaseUrl(url) {
@@ -140,8 +144,7 @@ async function syncFullProfile() {
 document.addEventListener("DOMContentLoaded", async () => {
   const saved = await chrome.storage.local.get(["discordId", "apiUrl", "apiKey"]);
   if (saved.discordId) document.getElementById("discordId").value = saved.discordId;
-  if (saved.apiUrl) document.getElementById("apiUrl").value = saved.apiUrl;
-  else document.getElementById("apiUrl").value = "http://87.99.138.202:3007";
+  document.getElementById("apiUrl").value = normalizeApiUrl(saved.apiUrl);
   if (saved.apiKey) document.getElementById("apiKey").value = saved.apiKey;
 });
 
