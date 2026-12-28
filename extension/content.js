@@ -119,8 +119,10 @@ function showR6CubaBanner(message, isError = false) {
 }
 
 async function postJson(url, apiKey, body) {
-  const headers = { "Content-Type": "application/json" };
-  if (apiKey) headers["x-api-key"] = apiKey;
+  const configuredKey = String(apiKey || "").trim();
+  if (!configuredKey) throw new Error("Configura la API Key antes de sincronizar.");
+
+  const headers = { "Content-Type": "application/json", "x-api-key": configuredKey };
 
   const res = await fetch(url, {
     method: "POST",
@@ -148,6 +150,11 @@ async function startTemporarySync() {
 
 
   const saved = await chrome.storage.local.get(["apiUrl","apiKey"]);
+  const apiKey = String(saved.apiKey || "").trim();
+  if (!apiKey) {
+    showR6CubaBanner("Rainbow Six CUBA: configura la API Key antes de capturar.", true);
+    return true;
+  }
 
   const apiUrl = (
     saved.apiUrl ||
@@ -182,7 +189,7 @@ async function startTemporarySync() {
 
   await postJson(
     `${apiUrl}/api/temp/snapshot`,
-    saved.apiKey || "",
+    apiKey,
     {
       username:ubisoftName,
       profile
@@ -210,7 +217,11 @@ async function startAutoSyncFromDiscordLink() {
 
   const saved = await chrome.storage.local.get(["apiUrl", "apiKey"]);
   const apiUrl = (getQueryParam("apiUrl") || saved.apiUrl || DEFAULT_API_URL).replace(/\/+$/, "");
-  const apiKey = saved.apiKey || "";
+  const apiKey = String(saved.apiKey || "").trim();
+  if (!apiKey) {
+    showR6CubaBanner("Rainbow Six CUBA: configura la API Key antes de capturar.", true);
+    return true;
+  }
 
   const state = {
     active: true,
@@ -219,7 +230,6 @@ async function startAutoSyncFromDiscordLink() {
     ubisoftName,
     baseUrl,
     apiUrl,
-    apiKey,
     sections: {},
     startedAt: new Date().toISOString()
   };
@@ -230,9 +240,17 @@ async function startAutoSyncFromDiscordLink() {
 }
 
 async function processAutoSyncIfNeeded() {
-  const saved = await chrome.storage.local.get(["r6cubaAutoSync"]);
+  const saved = await chrome.storage.local.get(["r6cubaAutoSync", "apiKey"]);
   const state = saved.r6cubaAutoSync;
   if (!state || !state.active) return;
+  const apiKey = String(saved.apiKey || "").trim();
+  if (!apiKey) {
+    state.active = false;
+    state.lastError = "Configura la API Key antes de sincronizar.";
+    await chrome.storage.local.set({ r6cubaAutoSync: state });
+    showR6CubaBanner(`Rainbow Six CUBA: ${state.lastError}`, true);
+    return;
+  }
 
   const currentBase = getProfileBaseUrl(window.location.href);
   if (!currentBase || currentBase !== state.baseUrl) return;
@@ -262,7 +280,7 @@ async function processAutoSyncIfNeeded() {
   showR6CubaBanner("Rainbow Six CUBA: enviando perfil completo al servidor...");
 
   try {
-    const response = await postJson(`${state.apiUrl}/api/snapshot-bundle`, state.apiKey, {
+    const response = await postJson(`${state.apiUrl}/api/snapshot-bundle`, apiKey, {
       discordId: state.discordId,
       ubisoftName: state.ubisoftName,
       trackerUrl: `${state.baseUrl}/overview`,
