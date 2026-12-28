@@ -86,6 +86,7 @@ async function syncCurrentPage() {
   const apiUrl = normalizeApiUrl(document.getElementById("apiUrl").value);
   const apiKey = document.getElementById("apiKey").value.trim();
   if (!discordId) throw new Error("Escribe tu Discord ID.");
+  if (!apiKey) throw new Error("Configura la API Key antes de sincronizar.");
 
   const tab = await getActiveTrackerTab();
   const data = await captureTab(tab.id);
@@ -101,6 +102,7 @@ async function syncFullProfile() {
   const apiUrl = normalizeApiUrl(document.getElementById("apiUrl").value);
   const apiKey = document.getElementById("apiKey").value.trim();
   if (!discordId) throw new Error("Escribe tu Discord ID.");
+  if (!apiKey) throw new Error("Configura la API Key antes de sincronizar.");
 
   const tab = await getActiveTrackerTab();
   const baseUrl = getProfileBaseUrl(tab.url);
