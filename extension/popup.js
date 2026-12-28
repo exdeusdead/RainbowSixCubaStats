@@ -67,8 +67,10 @@ function captureTab(tabId) {
 }
 
 async function postJson(url, apiKey, body) {
-  const headers = { "Content-Type": "application/json" };
-  if (apiKey) headers["x-api-key"] = apiKey;
+  const configuredKey = String(apiKey || "").trim();
+  if (!configuredKey) throw new Error("Configura la API Key antes de sincronizar.");
+
+  const headers = { "Content-Type": "application/json", "x-api-key": configuredKey };
 
   const res = await fetch(url, {
     method: "POST",
