@@ -1,4 +1,10 @@
-const DEFAULT_API_URL = "http://87.99.138.202:3007";
+const DEFAULT_API_URL = "https://r6cuba-api.coregamingcorporation.com";
+
+function normalizeApiUrl(value) {
+  const normalized = String(value || DEFAULT_API_URL).trim().replace(/\\/+$/, "");
+  if (normalized === "http://87.99.138.202:3007" || normalized === "https://api.rainbowsixcuba.com") return DEFAULT_API_URL;
+  return normalized;
+}
 const TRACKER_SECTIONS = ["overview", "matches", "seasons", "operators", "maps"];
 const SECTION_PATHS = {
   overview: "overview",
@@ -216,7 +222,7 @@ async function startAutoSyncFromDiscordLink() {
   if (!baseUrl || !ubisoftName) return false;
 
   const saved = await chrome.storage.local.get(["apiUrl", "apiKey"]);
-  const apiUrl = (getQueryParam("apiUrl") || saved.apiUrl || DEFAULT_API_URL).replace(/\/+$/, "");
+  const apiUrl = normalizeApiUrl(saved.apiUrl || DEFAULT_API_URL);
   const apiKey = String(saved.apiKey || "").trim();
   if (!apiKey) {
     showR6CubaBanner("Rainbow Six CUBA: configura la API Key antes de capturar.", true);
