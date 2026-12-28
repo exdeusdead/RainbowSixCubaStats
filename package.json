@@ -5,7 +5,8 @@
   "main": "stats.js",
   "scripts": {
     "start": "node stats.js",
-    "check": "node -c stats.js"
+    "check": "node -c stats.js && node -c services/apiKeyGuard.js",
+    "test": "npm run check && node --test tests/api-key-guard.test.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
