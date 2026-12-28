@@ -22,7 +22,8 @@
     <div class="hint">Usa http://localhost:3007 si estás probando local.</div>
 
     <label>API Key</label>
-    <input id="apiKey" placeholder="Opcional si STATS_API_KEY está vacío" />
+    <input id="apiKey" type="password" autocomplete="off" placeholder="Requerida para sincronizar" />
+    <div class="hint">Debe coincidir con STATS_API_KEY configurada en el servidor.</div>
 
     <button id="syncCurrent">Sincronizar página actual</button>
     <button id="syncAll">Sincronizar perfil completo</button>
