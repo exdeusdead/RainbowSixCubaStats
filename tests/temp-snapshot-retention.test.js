@@ -21,7 +21,7 @@ test("drops snapshots without a valid expiry and does not mutate the input", () 
     invalid: { expiresAt: "not-a-date", profile: { rank: 2 } },
     future: { expiresAt: "2026-12-29T10:00:01.000Z", profile: { rank: 3 } }
   };
-  const before = structuredClone(input);
+  const before = JSON.parse(JSON.stringify(input));
   const result = pruneExpiredTempSnapshots(input, Date.parse("2026-12-29T10:00:00.000Z"));
 
   assert.deepEqual(result.snapshots, { future: input.future });
@@ -33,8 +33,8 @@ test("preserves unusual username keys without prototype mutation", () => {
   const input = JSON.parse('{"__proto__":{"expiresAt":"2026-12-29T10:00:01.000Z"},"constructor":{"expiresAt":"2026-12-29T10:00:01.000Z"}}');
   const result = pruneExpiredTempSnapshots(input, Date.parse("2026-12-29T10:00:00.000Z"));
 
-  assert.equal(Object.hasOwn(result.snapshots, "__proto__"), true);
-  assert.equal(Object.hasOwn(result.snapshots, "constructor"), true);
+  assert.equal(Object.prototype.hasOwnProperty.call(result.snapshots, "__proto__"), true);
+  assert.equal(Object.prototype.hasOwnProperty.call(result.snapshots, "constructor"), true);
 });
 
 test("startup, interval, POST, and GET paths invoke file cleanup", () => {
