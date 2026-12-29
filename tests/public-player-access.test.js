@@ -22,3 +22,21 @@ test("temporary lookup gates stored profiles before returning profile data", () 
   assert.match(route, /isPublicProfileMembership\(membership\)/);
   assert.ok(route.indexOf('error: "PLAYER_NOT_PUBLIC"') < route.indexOf("getProfileView(existing)"));
 });
+const snapshotStart = source.indexOf('app.post("/api/temp/snapshot"');
+const lookupStart = source.indexOf('app.get("/api/temp/player/:name"');
+const publicStart = source.indexOf('app.get("/api/public/player/:name"', lookupStart);
+const snapshotRoute = source.slice(snapshotStart, lookupStart);
+const lookupRoute = source.slice(lookupStart, publicStart);
+
+test("temporary snapshot collection fails closed before writing any profile data", () => {
+  assert.ok(snapshotStart >= 0 && lookupStart > snapshotStart);
+  assert.match(snapshotRoute, /status\(410\)/);
+  assert.match(snapshotRoute, /TEMPORARY_PROFILE_COLLECTION_DISABLED/);
+  assert.doesNotMatch(snapshotRoute, /TEMP_SNAPSHOTS_FILE|saveJson\(/);
+});
+
+test("temporary lookup never returns stored snapshots", () => {
+  assert.ok(lookupStart >= 0 && publicStart > lookupStart);
+  assert.match(lookupRoute, /TEMPORARY_PROFILE_LOOKUP_DISABLED/);
+  assert.doesNotMatch(lookupRoute, /TEMP_SNAPSHOTS_FILE|temp\.profile|temporary:\s*true/);
+});
