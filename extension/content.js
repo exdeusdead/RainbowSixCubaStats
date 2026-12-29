@@ -148,65 +148,13 @@ async function startTemporarySync() {
 
   if (!tempMode) return false;
 
-
-  const baseUrl = getProfileBaseUrl(window.location.href);
   const ubisoftName = extractUbisoftNameFromUrl(window.location.href);
-
-  if (!baseUrl || !ubisoftName) return false;
-
-
-  const saved = await chrome.storage.local.get(["apiUrl","apiKey"]);
-  const apiKey = String(saved.apiKey || "").trim();
-  if (!apiKey) {
-    showR6CubaBanner("Rainbow Six CUBA: configura la API Key antes de capturar.", true);
-    return true;
-  }
-
-  const apiUrl = (
-    saved.apiUrl ||
-    "https://api.rainbowsixcuba.com"
-  ).replace(/\/+$/, "");
-
-
-  await sleep(3500);
-
-
-  const captured = captureCurrentPage();
-
-
-  const profile = {
-
-    ubisoftName,
-
-    rank:parseTrackerOverview(captured.rawText),
-
-    metadata:{
-      source:"temporary-companion",
-      trackerUrl:baseUrl,
-      capturedAt:new Date().toISOString()
-    },
-
-    raw:{
-      overview:captured
-    }
-
-  };
-
-
-  await postJson(
-    `${apiUrl}/api/temp/snapshot`,
-    apiKey,
-    {
-      username:ubisoftName,
-      profile
-    }
-  );
-
+  if (!ubisoftName) return false;
 
   showR6CubaBanner(
-    `Rainbow Six CUBA: preview temporal creado para ${ubisoftName} ✅`
+    "Rainbow Six CUBA: esta demo no envía ni guarda capturas. Usa solo un Ubisoft ID ficticio.",
+    true
   );
-
 
   return true;
 }
