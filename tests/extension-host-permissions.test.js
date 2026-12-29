@@ -7,7 +7,7 @@ const vm = require("node:vm");
 const root = path.join(__dirname, "..");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "extension/manifest.json"), "utf8"));
 
-function loadPopup(permissionRequest = () => Promise.resolve(true)) {
+function loadPopup(permissionRequest = () => Promise.resolve(true), fetchImpl = fetch) {
   const elements = new Map();
   const document = {
     addEventListener() {},
@@ -22,7 +22,7 @@ function loadPopup(permissionRequest = () => Promise.resolve(true)) {
     chrome: { permissions: { request: permissionRequest } },
     setTimeout,
     clearTimeout,
-    fetch
+    fetch: fetchImpl
   };
   vm.runInNewContext(fs.readFileSync(path.join(root, "extension/popup.js"), "utf8"), context);
   return context;
@@ -54,4 +54,18 @@ test("local HTTP is limited to localhost and insecure remote APIs are rejected",
   assert.throws(() => popup.getApiHostPermissionPattern("http://87.99.138.202:3007"), /HTTPS/);
   assert.throws(() => popup.getApiHostPermissionPattern("file:///tmp/api"), /HTTPS/);
   assert.throws(() => popup.getApiHostPermissionPattern("https://user:secret@api.example.test"), /credenciales/);
+});
+
+test("API key requests refuse redirects", async () => {
+  const calls = [];
+  const popup = loadPopup(undefined, async (url, options) => {
+    calls.push({ url, options });
+    return { ok: true, json: async () => ({ ok: true }) };
+  });
+
+  await popup.postJson("https://api.example.test/api/snapshot", "test-key", { value: 1 });
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].options.redirect, "error");
+  assert.equal(calls[0].options.headers["x-api-key"], "test-key");
 });
