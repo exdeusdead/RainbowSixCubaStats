@@ -36,6 +36,7 @@ const cors = require("cors");
 const { requireCgpUser } = require("./services/cgpAuth");
 const { createApiKeyGuard } = require("./services/apiKeyGuard");
 const { isPublicProfileMembership } = require("./services/profileAccess");
+const { getPublicProfileView } = require("./services/publicProfileView");
 const { pruneExpiredTempSnapshots } = require("./services/tempSnapshotRetention");
 const { renderProfile } = require("./render/renderer");
 const { renderLeaderboard } = require("./render/leaderboardRenderer");
@@ -2205,7 +2206,7 @@ function startApiServer() {
           membership.stats?.public
         );
       })
-      .map(profile => getProfileView(profile))
+      .map(profile => getPublicProfileView(getProfileView(profile)))
       .sort((a, b) => (b.rank?.currentRp || 0) - (a.rank?.currentRp || 0));
 
     res.json({
@@ -2247,7 +2248,7 @@ function startApiServer() {
       return res.json({
         ok: true,
         temporary: false,
-        profile: getProfileView(existing)
+        profile: getPublicProfileView(getProfileView(existing))
       });
     }
 
@@ -2292,7 +2293,7 @@ function startApiServer() {
 
     res.json({
       ok: true,
-      profile: getProfileView(profile),
+      profile: getPublicProfileView(getProfileView(profile)),
       membership: {
         status: membership.status,
         stats: membership.stats
