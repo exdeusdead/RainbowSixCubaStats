@@ -35,6 +35,9 @@ const express = require("express");
 const cors = require("cors");
 const { requireCgpUser } = require("./services/cgpAuth");
 const { createApiKeyGuard } = require("./services/apiKeyGuard");
+const { isPublicProfileMembership } = require("./services/profileAccess");
+const { getPublicProfileView } = require("./services/publicProfileView");
+const { clearTemporarySnapshots } = require("./services/tempSnapshotRetention");
 const { renderProfile } = require("./render/renderer");
 const { renderLeaderboard } = require("./render/leaderboardRenderer");
 
@@ -196,6 +199,30 @@ function saveJson(file, data) {
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
   fs.renameSync(tmp, file);
+}
+
+function clearTempSnapshotsFile() {
+  const current = loadJson(TEMP_SNAPSHOTS_FILE);
+  const { snapshots, removedCount } = clearTemporarySnapshots(current);
+  if (removedCount > 0) {
+    saveJson(TEMP_SNAPSHOTS_FILE, snapshots);
+  }
+  return removedCount;
+}
+
+function startTempSnapshotCleanup() {
+  clearTempSnapshotsFile();
+  const cleanupTimer = setInterval(() => {
+    try {
+      const removedCount = clearTempSnapshotsFile();
+      if (removedCount > 0) {
+        log(`TEMP_SNAPSHOT_RETENTION | Removed=${removedCount}`);
+      }
+    } catch (error) {
+      log(`TEMP_SNAPSHOT_RETENTION_FAILED | ${error.stack || error.message}`);
+    }
+  }, 60 * 60 * 1000);
+  cleanupTimer.unref?.();
 }
 
 function safeFileName(value) {
@@ -1937,6 +1964,7 @@ client.on("interactionCreate", async interaction => {
 const requireApiKey = createApiKeyGuard(API_KEY);
 
 function startApiServer() {
+  startTempSnapshotCleanup();
   const app = express();
   app.use(cors());
   app.use(express.json({ limit: "25mb" }));
@@ -2178,7 +2206,7 @@ function startApiServer() {
           membership.stats?.public
         );
       })
-      .map(profile => getProfileView(profile))
+      .map(profile => getPublicProfileView(getProfileView(profile)))
       .sort((a, b) => (b.rank?.currentRp || 0) - (a.rank?.currentRp || 0));
 
     res.json({
@@ -2192,115 +2220,44 @@ function startApiServer() {
 
 
 
-  app.post("/api/temp/snapshot", requireApiKey, express.json(), (req, res) => {
-
-    const username = (req.body.username || "")
-      .trim()
-      .toLowerCase();
-
-    const profile = req.body.profile || null;
-
-
-    if (!username || !profile) {
-
-      return res.status(400).json({
-        ok:false,
-        error:"MISSING_TEMP_SNAPSHOT_DATA"
-      });
-
-    }
-
-
-    const snapshots = loadJson(TEMP_SNAPSHOTS_FILE);
-
-
-    snapshots[username] = {
-      username,
-      profile,
-      temporary:true,
-      createdAt:new Date().toISOString(),
-      expiresAt:new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString()
-    };
-
-
-    saveJson(
-      TEMP_SNAPSHOTS_FILE,
-      snapshots
-    );
-
-
-    res.json({
-      ok:true,
-      snapshot:snapshots[username]
+  app.post("/api/temp/snapshot", requireApiKey, (req, res) => {
+    return res.status(410).json({
+      ok: false,
+      error: "TEMPORARY_PROFILE_COLLECTION_DISABLED"
     });
-
   });
-
-
 
   app.get("/api/temp/player/:name", (req, res) => {
-
-    const username = req.params.name
-      .trim()
-      .toLowerCase();
-
+    const username = String(req.params.name || "").trim().toLowerCase();
+    if (!username) {
+      return res.status(404).json({ ok: false, error: "PLAYER_NOT_FOUND" });
+    }
 
     const profiles = loadJson(R6_PROFILES_FILE);
-
-
-    const existing = Object.values(profiles)
-      .find(p =>
-        p.ubisoftName?.toLowerCase() === username ||
-        p.providers?.ubisoft?.username?.toLowerCase() === username
-      );
-
+    const memberships = loadJson(path.join(DATA_DIR, "r6_memberships.json"));
+    const existing = Object.values(profiles).find(profile =>
+      profile.ubisoftName?.toLowerCase() === username ||
+      profile.providers?.ubisoft?.username?.toLowerCase() === username
+    );
 
     if (existing) {
+      const membership = memberships[existing.userId];
+      if (!isPublicProfileMembership(membership)) {
+        return res.status(404).json({ ok: false, error: "PLAYER_NOT_FOUND" });
+      }
 
       return res.json({
-
-        ok:true,
-        temporary:false,
-        profile:getProfileView(existing)
-
+        ok: true,
+        temporary: false,
+        profile: getPublicProfileView(getProfileView(existing))
       });
-
     }
 
-
-    const snapshots = loadJson(TEMP_SNAPSHOTS_FILE);
-
-    const temp = snapshots[username];
-
-
-    if (
-      temp &&
-      new Date(temp.expiresAt) > new Date()
-    ) {
-
-      return res.json({
-
-        ok:true,
-        temporary:true,
-        profile:temp.profile
-
-      });
-
-    }
-
-
-    res.json({
-
-      ok:true,
-      temporary:true,
-      profile:null,
-      message:"Profile available for temporary lookup"
-
+    return res.status(404).json({
+      ok: false,
+      error: "TEMPORARY_PROFILE_LOOKUP_DISABLED"
     });
-
-
   });
-
 
 
   app.get("/api/public/player/:name", (req, res) => {
@@ -2311,8 +2268,7 @@ function startApiServer() {
 
     const profile = Object.values(profiles).find(p =>
       String(p.ubisoftName || "").toLowerCase() === name ||
-      String(p.discordTag || "").toLowerCase() === name ||
-      String(p.userId || "").toLowerCase() === name
+      String(p.discordTag || "").toLowerCase() === name
     );
 
     if (!profile) {
@@ -2329,15 +2285,15 @@ function startApiServer() {
       membership.status !== "active" ||
       !membership.stats?.public
     ) {
-      return res.status(403).json({
+      return res.status(404).json({
         ok: false,
-        error: "PLAYER_NOT_PUBLIC"
+        error: "PLAYER_NOT_FOUND"
       });
     }
 
     res.json({
       ok: true,
-      profile: getProfileView(profile),
+      profile: getPublicProfileView(getProfileView(profile)),
       membership: {
         status: membership.status,
         stats: membership.stats
