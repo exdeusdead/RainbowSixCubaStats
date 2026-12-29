@@ -49,7 +49,7 @@ test("startup, interval, POST, and GET paths invoke file cleanup", () => {
   const postRoute = source.slice(postStart, getStart);
   const lookupRoute = source.slice(getStart, publicStart);
   assert.match(serverStart, /startTempSnapshotCleanup\(\)/);
-  assert.match(cleanupFunction, /setInterval\\(/);
+  assert.match(cleanupFunction, /setInterval\(/);
   assert.match(postRoute, /pruneTempSnapshotsFile\(\)/);
   assert.match(lookupRoute, /pruneTempSnapshotsFile\(\)/);
 });
