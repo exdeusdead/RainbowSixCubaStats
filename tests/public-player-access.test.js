@@ -1,8 +1,9 @@
-import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import test from "node:test";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
 
-const source = readFileSync(new URL("../stats.js", import.meta.url), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "..", "stats.js"), "utf8");
 const start = source.indexOf('app.get("/api/temp/player/:name"');
 const end = source.indexOf('app.get("/api/public/player/:name"', start);
 const route = source.slice(start, end);
