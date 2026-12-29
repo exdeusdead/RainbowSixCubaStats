@@ -178,17 +178,7 @@ async function startTemporarySync() {
 
     ubisoftName,
 
-    rank:parseTrackerOverview(captured.rawText),
-
-    metadata:{
-      source:"temporary-companion",
-      trackerUrl:baseUrl,
-      capturedAt:new Date().toISOString()
-    },
-
-    raw:{
-      overview:captured
-    }
+    rank:parseTrackerOverview(captured.rawText)
 
   };
 

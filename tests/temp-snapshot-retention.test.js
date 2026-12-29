@@ -53,8 +53,9 @@ test("startup, interval, POST, and GET paths invoke file cleanup", () => {
   const lookupRoute = source.slice(getStart, publicStart);
   assert.match(serverStart, /startTempSnapshotCleanup\(\)/);
   assert.match(cleanupFunction, /setInterval\(/);
-  assert.doesNotMatch(postRoute, /TEMP_SNAPSHOTS_FILE|saveJson\(/);
-  assert.doesNotMatch(lookupRoute, /TEMP_SNAPSHOTS_FILE|temp\.profile/);
-  assert.match(postRoute, /TEMPORARY_PROFILE_COLLECTION_DISABLED/);
-  assert.match(lookupRoute, /TEMPORARY_PROFILE_LOOKUP_DISABLED/);
+  assert.match(postRoute, /requireApiKey/);
+  assert.match(postRoute, /createTemporarySnapshot/);
+  assert.match(postRoute, /pruneExpiredTempSnapshots/);
+  assert.match(lookupRoute, /sanitizeTemporaryProfile/);
+  assert.match(lookupRoute, /isPublicProfileMembership/);
 });

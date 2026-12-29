@@ -38,6 +38,7 @@ const { createApiKeyGuard } = require("./services/apiKeyGuard");
 const { isPublicProfileMembership } = require("./services/profileAccess");
 const { getPublicProfileView } = require("./services/publicProfileView");
 const { pruneExpiredTempSnapshots } = require("./services/tempSnapshotRetention");
+const { createTemporarySnapshot, sanitizeTemporaryProfile } = require("./services/temporaryProfileSnapshot");
 const { renderProfile } = require("./render/renderer");
 const { renderLeaderboard } = require("./render/leaderboardRenderer");
 
@@ -2221,14 +2222,40 @@ function startApiServer() {
 
 
   app.post("/api/temp/snapshot", requireApiKey, (req, res) => {
-    return res.status(410).json({
-      ok: false,
-      error: "TEMPORARY_PROFILE_COLLECTION_DISABLED"
+    const snapshot = createTemporarySnapshot(req.body?.username, req.body?.profile);
+    if (!snapshot) {
+      return res.status(400).json({
+        ok: false,
+        error: "INVALID_TEMPORARY_PROFILE"
+      });
+    }
+
+    const current = loadJson(TEMP_SNAPSHOTS_FILE);
+    const retained = pruneExpiredTempSnapshots(current).snapshots;
+    Object.defineProperty(retained, snapshot.username, {
+      configurable: true,
+      enumerable: true,
+      value: snapshot,
+      writable: true
+    });
+    saveJson(TEMP_SNAPSHOTS_FILE, retained);
+
+    return res.status(201).json({
+      ok: true,
+      snapshot: {
+        username: snapshot.username,
+        temporary: true,
+        expiresAt: snapshot.expiresAt
+      }
     });
   });
 
   app.get("/api/temp/player/:name", (req, res) => {
     const username = String(req.params.name || "").trim().toLowerCase();
+    if (!username) {
+      return res.status(404).json({ ok: false, error: "PLAYER_NOT_FOUND" });
+    }
+
     const profiles = loadJson(R6_PROFILES_FILE);
     const memberships = loadJson(path.join(DATA_DIR, "r6_memberships.json"));
     const existing = Object.values(profiles).find(profile =>
@@ -2239,10 +2266,7 @@ function startApiServer() {
     if (existing) {
       const membership = memberships[existing.userId];
       if (!isPublicProfileMembership(membership)) {
-        return res.status(403).json({
-          ok: false,
-          error: "PLAYER_NOT_PUBLIC"
-        });
+        return res.status(404).json({ ok: false, error: "PLAYER_NOT_FOUND" });
       }
 
       return res.json({
@@ -2252,9 +2276,25 @@ function startApiServer() {
       });
     }
 
-    return res.status(410).json({
+    const snapshots = pruneExpiredTempSnapshots(loadJson(TEMP_SNAPSHOTS_FILE)).snapshots;
+    const temporary = snapshots[username];
+    const temporaryProfile = temporary
+      ? sanitizeTemporaryProfile(temporary.username, temporary.profile)
+      : null;
+    if (temporaryProfile) {
+      return res.json({
+        ok: true,
+        temporary: true,
+        profile: {
+          ...temporaryProfile,
+          metadata: { lastSyncedAt: temporary.createdAt || null }
+        }
+      });
+    }
+
+    return res.status(404).json({
       ok: false,
-      error: "TEMPORARY_PROFILE_LOOKUP_DISABLED"
+      error: "PLAYER_NOT_FOUND"
     });
   });
 

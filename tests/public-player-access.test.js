@@ -20,7 +20,9 @@ test("temporary lookup gates stored profiles before returning profile data", () 
   assert.ok(start >= 0 && end > start, "temporary and public player routes are present");
   assert.match(route, /const memberships = loadJson\(path\.join\(DATA_DIR, "r6_memberships\.json"\)\)/);
   assert.match(route, /isPublicProfileMembership\(membership\)/);
-  assert.ok(route.indexOf('error: "PLAYER_NOT_PUBLIC"') < route.indexOf("getProfileView(existing)"));
+  assert.ok(route.indexOf('error: "PLAYER_NOT_FOUND"') < route.indexOf("getProfileView(existing)"));
+  assert.match(route, /getPublicProfileView\(getProfileView\(existing\)\)/);
+  assert.match(route, /sanitizeTemporaryProfile\(temporary\.username, temporary\.profile\)/);
 });
 const snapshotStart = source.indexOf('app.post("/api/temp/snapshot"');
 const lookupStart = source.indexOf('app.get("/api/temp/player/:name"');
@@ -28,15 +30,19 @@ const publicStart = source.indexOf('app.get("/api/public/player/:name"', lookupS
 const snapshotRoute = source.slice(snapshotStart, lookupStart);
 const lookupRoute = source.slice(lookupStart, publicStart);
 
-test("temporary snapshot collection fails closed before writing any profile data", () => {
+test("temporary snapshot collection requires the API key and stores only sanitized data", () => {
   assert.ok(snapshotStart >= 0 && lookupStart > snapshotStart);
-  assert.match(snapshotRoute, /status\(410\)/);
-  assert.match(snapshotRoute, /TEMPORARY_PROFILE_COLLECTION_DISABLED/);
-  assert.doesNotMatch(snapshotRoute, /TEMP_SNAPSHOTS_FILE|saveJson\(/);
+  assert.match(snapshotRoute, /app\.post\("\/api\/temp\/snapshot", requireApiKey/);
+  assert.match(snapshotRoute, /createTemporarySnapshot\(req\.body\?\.username, req\.body\?\.profile\)/);
+  assert.match(snapshotRoute, /pruneExpiredTempSnapshots\(current\)/);
+  assert.match(snapshotRoute, /saveJson\(TEMP_SNAPSHOTS_FILE, retained\)/);
 });
 
-test("temporary lookup never returns stored snapshots", () => {
+test("temporary lookup returns validated snapshots and hides missing/private players", () => {
   assert.ok(lookupStart >= 0 && publicStart > lookupStart);
-  assert.match(lookupRoute, /TEMPORARY_PROFILE_LOOKUP_DISABLED/);
-  assert.doesNotMatch(lookupRoute, /TEMP_SNAPSHOTS_FILE|temp\.profile|temporary:\s*true/);
+  assert.match(lookupRoute, /isPublicProfileMembership\(membership\)/);
+  assert.match(lookupRoute, /pruneExpiredTempSnapshots\(loadJson\(TEMP_SNAPSHOTS_FILE\)\)/);
+  assert.match(lookupRoute, /sanitizeTemporaryProfile\(temporary\.username, temporary\.profile\)/);
+  assert.match(lookupRoute, /temporary:\s*true/);
+  assert.match(lookupRoute, /status\(404\)/);
 });

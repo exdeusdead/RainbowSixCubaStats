@@ -5,8 +5,8 @@
   "main": "stats.js",
   "scripts": {
     "start": "node stats.js",
-    "check": "node -c stats.js && node -c services/apiKeyGuard.js && node -c services/profileAccess.js && node -c services/publicProfileView.js && node -c services/tempSnapshotRetention.js && node -c extension/popup.js && node -c extension/content.js",
-    "test": "npm run check && node --test tests/api-key-guard.test.js tests/public-player-access.test.js tests/temp-snapshot-retention.test.js tests/public-profile-view.test.js"
+    "check": "node -c stats.js && node -c services/apiKeyGuard.js && node -c services/profileAccess.js && node -c services/publicProfileView.js && node -c services/temporaryProfileSnapshot.js && node -c services/tempSnapshotRetention.js && node -c extension/popup.js && node -c extension/content.js",
+    "test": "npm run check && node --test tests/api-key-guard.test.js tests/public-player-access.test.js tests/temp-snapshot-retention.test.js tests/public-profile-view.test.js tests/temporary-profile-snapshot.test.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
