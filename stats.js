@@ -35,6 +35,7 @@ const express = require("express");
 const cors = require("cors");
 const { requireCgpUser } = require("./services/cgpAuth");
 const { createApiKeyGuard } = require("./services/apiKeyGuard");
+const { isPublicProfileMembership } = require("./services/profileAccess");
 const { renderProfile } = require("./render/renderer");
 const { renderLeaderboard } = require("./render/leaderboardRenderer");
 
@@ -2249,11 +2250,7 @@ function startApiServer() {
 
     if (existing) {
       const membership = memberships[existing.userId];
-      if (
-        !membership ||
-        membership.status !== "active" ||
-        !membership.stats?.public
-      ) {
+      if (!isPublicProfileMembership(membership)) {
         return res.status(403).json({
           ok: false,
           error: "PLAYER_NOT_PUBLIC"
