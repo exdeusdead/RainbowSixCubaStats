@@ -2219,52 +2219,12 @@ function startApiServer() {
 
 
 
-  app.post("/api/temp/snapshot", requireApiKey, express.json(), (req, res) => {
-
-    const username = (req.body.username || "")
-      .trim()
-      .toLowerCase();
-
-    const profile = req.body.profile || null;
-
-
-    if (!username || !profile) {
-
-      return res.status(400).json({
-        ok:false,
-        error:"MISSING_TEMP_SNAPSHOT_DATA"
-      });
-
-    }
-
-
-    pruneTempSnapshotsFile();
-    const snapshots = loadJson(TEMP_SNAPSHOTS_FILE);
-
-
-    snapshots[username] = {
-      username,
-      profile,
-      temporary:true,
-      createdAt:new Date().toISOString(),
-      expiresAt:new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString()
-    };
-
-
-    saveJson(
-      TEMP_SNAPSHOTS_FILE,
-      snapshots
-    );
-
-
-    res.json({
-      ok:true,
-      snapshot:snapshots[username]
+  app.post("/api/temp/snapshot", requireApiKey, (req, res) => {
+    return res.status(410).json({
+      ok: false,
+      error: "TEMPORARY_PROFILE_COLLECTION_DISABLED"
     });
-
   });
-
-
 
   app.get("/api/temp/player/:name", (req, res) => {
     const username = String(req.params.name || "").trim().toLowerCase();
@@ -2291,22 +2251,9 @@ function startApiServer() {
       });
     }
 
-    pruneTempSnapshotsFile();
-    const snapshots = loadJson(TEMP_SNAPSHOTS_FILE);
-    const temp = snapshots[username];
-    if (temp && new Date(temp.expiresAt) > new Date()) {
-      return res.json({
-        ok: true,
-        temporary: true,
-        profile: temp.profile
-      });
-    }
-
-    res.json({
-      ok: true,
-      temporary: true,
-      profile: null,
-      message: "Profile available for temporary lookup"
+    return res.status(410).json({
+      ok: false,
+      error: "TEMPORARY_PROFILE_LOOKUP_DISABLED"
     });
   });
 
