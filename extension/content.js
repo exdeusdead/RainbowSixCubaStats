@@ -1,7 +1,7 @@
 const DEFAULT_API_URL = "https://r6cuba-api.coregamingcorporation.com";
 
 function normalizeApiUrl(value) {
-  const normalized = String(value || DEFAULT_API_URL).trim().replace(/\\/+$/, "");
+  const normalized = String(value || DEFAULT_API_URL).trim().replace(/\/+$/, "");
   if (normalized === "http://87.99.138.202:3007" || normalized === "https://api.rainbowsixcuba.com") return DEFAULT_API_URL;
   return normalized;
 }
