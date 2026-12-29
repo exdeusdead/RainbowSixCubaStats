@@ -204,11 +204,11 @@ function saveJson(file, data) {
 
 function pruneTempSnapshotsFile(nowMs = Date.now()) {
   const current = loadJson(TEMP_SNAPSHOTS_FILE);
-  const { snapshots, removedCount } = pruneExpiredTempSnapshots(current, nowMs);
-  if (removedCount > 0) {
+  const { snapshots, removedCount, sanitizedCount } = pruneExpiredTempSnapshots(current, nowMs);
+  if (removedCount > 0 || sanitizedCount > 0) {
     saveJson(TEMP_SNAPSHOTS_FILE, snapshots);
   }
-  return removedCount;
+  return removedCount + sanitizedCount;
 }
 
 function startTempSnapshotCleanup() {
