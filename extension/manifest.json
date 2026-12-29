@@ -5,11 +5,11 @@
   "description": "Captura datos de R6 Tracker y los envía al Stats Bot de Rainbow Six CUBA.",
   "permissions": ["activeTab", "tabs", "storage"],
   "host_permissions": [
-    "https://r6.tracker.network/*",
-    "http://localhost:3007/*",
-    "http://87.99.138.202:3007/*",
+    "https://r6.tracker.network/*"
+  ],
+  "optional_host_permissions": [
     "https://*/*",
-    "http://*/*"
+    "http://localhost/*"
   ],
   "action": {
     "default_popup": "popup.html",

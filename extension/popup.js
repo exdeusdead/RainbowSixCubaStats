@@ -21,6 +21,30 @@ function normalizeApiUrl(value) {
   return normalized;
 }
 
+function getApiHostPermissionPattern(apiUrl) {
+  let parsed;
+  try {
+    parsed = new URL(apiUrl);
+  } catch {
+    throw new Error("Escribe una URL válida para la Stats API.");
+  }
+
+  const isLocalHttp = parsed.protocol === "http:" && parsed.hostname === "localhost";
+  if (parsed.protocol !== "https:" && !isLocalHttp) {
+    throw new Error("La Stats API debe usar HTTPS. HTTP solo se permite para localhost.");
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error("La URL de la Stats API no puede incluir credenciales, query ni fragmento.");
+  }
+
+  return `${parsed.protocol}//${parsed.hostname}/*`;
+}
+
+function requestApiHostPermission(apiUrl) {
+  const originPattern = getApiHostPermissionPattern(apiUrl);
+  return chrome.permissions.request({ origins: [originPattern] });
+}
+
 function getProfileBaseUrl(url) {
   const match = String(url || "").match(/^(https:\/\/r6\.tracker\.network\/r6siege\/profile\/ubi\/[^/]+)/i);
   if (!match) return null;
@@ -79,7 +103,8 @@ async function postJson(url, apiKey, body) {
   const res = await fetch(url, {
     method: "POST",
     headers,
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
+    redirect: "error"
   });
 
   const data = await res.json().catch(() => ({}));
@@ -158,6 +183,8 @@ async function saveSettings() {
 
 document.getElementById("syncCurrent").onclick = async () => {
   try {
+    const permission = requestApiHostPermission(normalizeApiUrl(document.getElementById("apiUrl").value));
+    if (!await permission) throw new Error("No se concedió permiso para conectar con esa Stats API.");
     await saveSettings();
     setResult("Procesando página actual...");
     const response = await syncCurrentPage();
@@ -169,6 +196,8 @@ document.getElementById("syncCurrent").onclick = async () => {
 
 document.getElementById("syncAll").onclick = async () => {
   try {
+    const permission = requestApiHostPermission(normalizeApiUrl(document.getElementById("apiUrl").value));
+    if (!await permission) throw new Error("No se concedió permiso para conectar con esa Stats API.");
     await saveSettings();
     setResult("Iniciando sincronización completa...");
     const response = await syncFullProfile();
