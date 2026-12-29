@@ -18,11 +18,12 @@
     <input id="discordId" placeholder="Ej: 330551605827207169" />
 
     <label>Stats API URL</label>
-    <input id="apiUrl" placeholder="Ej: http://87.99.138.202:3007" />
+    <input id="apiUrl" placeholder="https://r6cuba-api.coregamingcorporation.com" />
     <div class="hint">Usa http://localhost:3007 si estás probando local.</div>
 
     <label>API Key</label>
-    <input id="apiKey" placeholder="Opcional si STATS_API_KEY está vacío" />
+    <input id="apiKey" type="password" autocomplete="off" placeholder="Requerida para sincronizar" />
+    <div class="hint">Debe coincidir con STATS_API_KEY configurada en el servidor.</div>
 
     <button id="syncCurrent">Sincronizar página actual</button>
     <button id="syncAll">Sincronizar perfil completo</button>

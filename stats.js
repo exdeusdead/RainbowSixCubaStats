@@ -16,7 +16,7 @@
  *
  * Optional:
  *   STATS_API_PORT=3007
- *   STATS_API_KEY=change_me
+ *   STATS_API_KEY=required for protected API routes
  *   CONNECT_CHANNEL_NAME=🔗・conectar-ubisoft
  *   STATS_CHANNEL_NAME=📈・r6-stats
  *   RANKINGS_CHANNEL_NAME=🏅・tabla-de-rangos
@@ -34,6 +34,7 @@ const path = require("path");
 const express = require("express");
 const cors = require("cors");
 const { requireCgpUser } = require("./services/cgpAuth");
+const { createApiKeyGuard } = require("./services/apiKeyGuard");
 const { renderProfile } = require("./render/renderer");
 const { renderLeaderboard } = require("./render/leaderboardRenderer");
 
@@ -71,7 +72,7 @@ const PENDING_SYNCS_FILE = path.join(DATA_DIR, "pending_syncs.json");
 const TOKEN = process.env.STATS_BOT_TOKEN;
 const GUILD_ID = process.env.GUILD_ID;
 const API_PORT = Number(process.env.STATS_API_PORT || 3007);
-const API_KEY = process.env.STATS_API_KEY || "";
+const API_KEY = String(process.env.STATS_API_KEY || "").trim();
 
 const CONNECT_CHANNEL_NAME = process.env.CONNECT_CHANNEL_NAME || "🔗・conectar-ubisoft";
 const STATS_CHANNEL_NAME = process.env.STATS_CHANNEL_NAME || "📈・r6-stats";
@@ -1933,12 +1934,7 @@ client.on("interactionCreate", async interaction => {
   }
 });
 
-function requireApiKey(req, res, next) {
-  if (!API_KEY) return next();
-  const provided = req.headers["x-api-key"] || req.query.apiKey || req.body?.apiKey;
-  if (provided !== API_KEY) return res.status(401).json({ ok: false, error: "Unauthorized" });
-  return next();
-}
+const requireApiKey = createApiKeyGuard(API_KEY);
 
 function startApiServer() {
   const app = express();
