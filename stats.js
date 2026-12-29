@@ -36,6 +36,7 @@ const cors = require("cors");
 const { requireCgpUser } = require("./services/cgpAuth");
 const { createApiKeyGuard } = require("./services/apiKeyGuard");
 const { isPublicProfileMembership } = require("./services/profileAccess");
+const { pruneExpiredTempSnapshots } = require("./services/tempSnapshotRetention");
 const { renderProfile } = require("./render/renderer");
 const { renderLeaderboard } = require("./render/leaderboardRenderer");
 
@@ -197,6 +198,30 @@ function saveJson(file, data) {
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
   fs.renameSync(tmp, file);
+}
+
+function pruneTempSnapshotsFile(nowMs = Date.now()) {
+  const current = loadJson(TEMP_SNAPSHOTS_FILE);
+  const { snapshots, removedCount } = pruneExpiredTempSnapshots(current, nowMs);
+  if (removedCount > 0) {
+    saveJson(TEMP_SNAPSHOTS_FILE, snapshots);
+  }
+  return removedCount;
+}
+
+function startTempSnapshotCleanup() {
+  pruneTempSnapshotsFile();
+  const cleanupTimer = setInterval(() => {
+    try {
+      const removedCount = pruneTempSnapshotsFile();
+      if (removedCount > 0) {
+        log(`TEMP_SNAPSHOT_RETENTION | Removed=${removedCount}`);
+      }
+    } catch (error) {
+      log(`TEMP_SNAPSHOT_RETENTION_FAILED | ${error.stack || error.message}`);
+    }
+  }, 60 * 60 * 1000);
+  cleanupTimer.unref?.();
 }
 
 function safeFileName(value) {
@@ -1938,6 +1963,7 @@ client.on("interactionCreate", async interaction => {
 const requireApiKey = createApiKeyGuard(API_KEY);
 
 function startApiServer() {
+  startTempSnapshotCleanup();
   const app = express();
   app.use(cors());
   app.use(express.json({ limit: "25mb" }));
@@ -2212,6 +2238,7 @@ function startApiServer() {
     }
 
 
+    pruneTempSnapshotsFile();
     const snapshots = loadJson(TEMP_SNAPSHOTS_FILE);
 
 
@@ -2264,6 +2291,7 @@ function startApiServer() {
       });
     }
 
+    pruneTempSnapshotsFile();
     const snapshots = loadJson(TEMP_SNAPSHOTS_FILE);
     const temp = snapshots[username];
     if (temp && new Date(temp.expiresAt) > new Date()) {
