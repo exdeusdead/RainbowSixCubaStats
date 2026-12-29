@@ -37,8 +37,7 @@ const { requireCgpUser } = require("./services/cgpAuth");
 const { createApiKeyGuard } = require("./services/apiKeyGuard");
 const { isPublicProfileMembership } = require("./services/profileAccess");
 const { getPublicProfileView } = require("./services/publicProfileView");
-const { pruneExpiredTempSnapshots } = require("./services/tempSnapshotRetention");
-const { createTemporarySnapshot, sanitizeTemporaryProfile } = require("./services/temporaryProfileSnapshot");
+const { clearTemporarySnapshots } = require("./services/tempSnapshotRetention");
 const { renderProfile } = require("./render/renderer");
 const { renderLeaderboard } = require("./render/leaderboardRenderer");
 
@@ -202,20 +201,20 @@ function saveJson(file, data) {
   fs.renameSync(tmp, file);
 }
 
-function pruneTempSnapshotsFile(nowMs = Date.now()) {
+function clearTempSnapshotsFile() {
   const current = loadJson(TEMP_SNAPSHOTS_FILE);
-  const { snapshots, removedCount, sanitizedCount } = pruneExpiredTempSnapshots(current, nowMs);
-  if (removedCount > 0 || sanitizedCount > 0) {
+  const { snapshots, removedCount } = clearTemporarySnapshots(current);
+  if (removedCount > 0) {
     saveJson(TEMP_SNAPSHOTS_FILE, snapshots);
   }
-  return removedCount + sanitizedCount;
+  return removedCount;
 }
 
 function startTempSnapshotCleanup() {
-  pruneTempSnapshotsFile();
+  clearTempSnapshotsFile();
   const cleanupTimer = setInterval(() => {
     try {
-      const removedCount = pruneTempSnapshotsFile();
+      const removedCount = clearTempSnapshotsFile();
       if (removedCount > 0) {
         log(`TEMP_SNAPSHOT_RETENTION | Removed=${removedCount}`);
       }
@@ -2222,31 +2221,9 @@ function startApiServer() {
 
 
   app.post("/api/temp/snapshot", requireApiKey, (req, res) => {
-    const snapshot = createTemporarySnapshot(req.body?.username, req.body?.profile);
-    if (!snapshot) {
-      return res.status(400).json({
-        ok: false,
-        error: "INVALID_TEMPORARY_PROFILE"
-      });
-    }
-
-    const current = loadJson(TEMP_SNAPSHOTS_FILE);
-    const retained = pruneExpiredTempSnapshots(current).snapshots;
-    Object.defineProperty(retained, snapshot.username, {
-      configurable: true,
-      enumerable: true,
-      value: snapshot,
-      writable: true
-    });
-    saveJson(TEMP_SNAPSHOTS_FILE, retained);
-
-    return res.status(201).json({
-      ok: true,
-      snapshot: {
-        username: snapshot.username,
-        temporary: true,
-        expiresAt: snapshot.expiresAt
-      }
+    return res.status(410).json({
+      ok: false,
+      error: "TEMPORARY_PROFILE_COLLECTION_DISABLED"
     });
   });
 
@@ -2276,25 +2253,9 @@ function startApiServer() {
       });
     }
 
-    const snapshots = pruneExpiredTempSnapshots(loadJson(TEMP_SNAPSHOTS_FILE)).snapshots;
-    const temporary = snapshots[username];
-    const temporaryProfile = temporary
-      ? sanitizeTemporaryProfile(temporary.username, temporary.profile)
-      : null;
-    if (temporaryProfile) {
-      return res.json({
-        ok: true,
-        temporary: true,
-        profile: {
-          ...temporaryProfile,
-          metadata: { lastSyncedAt: temporary.createdAt || null }
-        }
-      });
-    }
-
     return res.status(404).json({
       ok: false,
-      error: "PLAYER_NOT_FOUND"
+      error: "TEMPORARY_PROFILE_LOOKUP_DISABLED"
     });
   });
 
@@ -2307,8 +2268,7 @@ function startApiServer() {
 
     const profile = Object.values(profiles).find(p =>
       String(p.ubisoftName || "").toLowerCase() === name ||
-      String(p.discordTag || "").toLowerCase() === name ||
-      String(p.userId || "").toLowerCase() === name
+      String(p.discordTag || "").toLowerCase() === name
     );
 
     if (!profile) {
@@ -2325,9 +2285,9 @@ function startApiServer() {
       membership.status !== "active" ||
       !membership.stats?.public
     ) {
-      return res.status(403).json({
+      return res.status(404).json({
         ok: false,
-        error: "PLAYER_NOT_PUBLIC"
+        error: "PLAYER_NOT_FOUND"
       });
     }
 

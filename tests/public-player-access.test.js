@@ -22,27 +22,36 @@ test("temporary lookup gates stored profiles before returning profile data", () 
   assert.match(route, /isPublicProfileMembership\(membership\)/);
   assert.ok(route.indexOf('error: "PLAYER_NOT_FOUND"') < route.indexOf("getProfileView(existing)"));
   assert.match(route, /getPublicProfileView\(getProfileView\(existing\)\)/);
-  assert.match(route, /sanitizeTemporaryProfile\(temporary\.username, temporary\.profile\)/);
+  assert.doesNotMatch(route, /TEMP_SNAPSHOTS_FILE/);
 });
 const snapshotStart = source.indexOf('app.post("/api/temp/snapshot"');
 const lookupStart = source.indexOf('app.get("/api/temp/player/:name"');
 const publicStart = source.indexOf('app.get("/api/public/player/:name"', lookupStart);
+const profileApiStart = source.indexOf('app.get("/api/profile/:discordId"', publicStart);
 const snapshotRoute = source.slice(snapshotStart, lookupStart);
 const lookupRoute = source.slice(lookupStart, publicStart);
+const publicPlayerRoute = source.slice(publicStart, profileApiStart);
 
-test("temporary snapshot collection requires the API key and stores only sanitized data", () => {
+test("temporary snapshot collection fails closed before writing profile data", () => {
   assert.ok(snapshotStart >= 0 && lookupStart > snapshotStart);
   assert.match(snapshotRoute, /app\.post\("\/api\/temp\/snapshot", requireApiKey/);
-  assert.match(snapshotRoute, /createTemporarySnapshot\(req\.body\?\.username, req\.body\?\.profile\)/);
-  assert.match(snapshotRoute, /pruneExpiredTempSnapshots\(current\)/);
-  assert.match(snapshotRoute, /saveJson\(TEMP_SNAPSHOTS_FILE, retained\)/);
+  assert.match(snapshotRoute, /status\(410\)/);
+  assert.match(snapshotRoute, /TEMPORARY_PROFILE_COLLECTION_DISABLED/);
+  assert.doesNotMatch(snapshotRoute, /TEMP_SNAPSHOTS_FILE|saveJson\(/);
 });
 
-test("temporary lookup returns validated snapshots and hides missing/private players", () => {
+test("temporary lookup serves only public memberships and never reads snapshot storage", () => {
   assert.ok(lookupStart >= 0 && publicStart > lookupStart);
   assert.match(lookupRoute, /isPublicProfileMembership\(membership\)/);
-  assert.match(lookupRoute, /pruneExpiredTempSnapshots\(loadJson\(TEMP_SNAPSHOTS_FILE\)\)/);
-  assert.match(lookupRoute, /sanitizeTemporaryProfile\(temporary\.username, temporary\.profile\)/);
-  assert.match(lookupRoute, /temporary:\s*true/);
+  assert.match(lookupRoute, /getPublicProfileView\(getProfileView\(existing\)\)/);
+  assert.doesNotMatch(lookupRoute, /TEMP_SNAPSHOTS_FILE|temporary:\s*true/);
   assert.match(lookupRoute, /status\(404\)/);
+});
+
+test("public player lookup does not accept internal user IDs or reveal private profile existence", () => {
+  assert.ok(publicStart >= 0 && profileApiStart > publicStart);
+  assert.doesNotMatch(publicPlayerRoute, /String\(p\.userId/);
+  assert.match(publicPlayerRoute, /error: "PLAYER_NOT_FOUND"/);
+  assert.doesNotMatch(publicPlayerRoute, /status\(403\)/);
+  assert.match(publicPlayerRoute, /getPublicProfileView\(getProfileView\(profile\)\)/);
 });
