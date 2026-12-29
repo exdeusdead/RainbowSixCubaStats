@@ -45,6 +45,9 @@ test("startup, interval, POST, and GET paths invoke file cleanup", () => {
   const publicStart = source.indexOf('app.get("/api/public/player/:name"', getStart);
   assert.ok(start >= 0 && postStart > start && getStart > postStart && publicStart > getStart);
 
+  const cleanupStart = source.indexOf("function startTempSnapshotCleanup()");
+  const cleanupFunction = source.slice(cleanupStart, start);
+  assert.ok(cleanupStart >= 0 && cleanupStart < start);
   const serverStart = source.slice(start, postStart);
   const postRoute = source.slice(postStart, getStart);
   const lookupRoute = source.slice(getStart, publicStart);
