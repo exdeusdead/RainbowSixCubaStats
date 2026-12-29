@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node stats.js",
     "check": "node -c stats.js && node -c services/apiKeyGuard.js && node -c extension/popup.js && node -c extension/content.js",
-    "test": "npm run check && node --test tests/api-key-guard.test.js"
+    "test": "npm run check && node --test tests/api-key-guard.test.js tests/public-player-access.test.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
